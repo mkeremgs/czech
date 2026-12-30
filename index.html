@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Czech every day</title>
+<meta name="claude:search" content="A Czech language study site with flashcards and spaced repetition for English speakers. You choose meanings, build sentences and type Czech, and missed cards return until you get them right. Includes everyday phrases, pronunciation help, progress tracking and your own cards.">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@600;800&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* layout: one narrow column; the card is the only raised object */
+:root{--bg:#eef1f6;--card:#fff;--ink:#17213a;--mute:#5a6580;--line:#d3d9e6;--accent:#1f4fb8;--onaccent:#fff;--good:#1d7a4c;--bad:#b3312f;--warn:#8a5a00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141f;--card:#1a2030;--ink:#e8ecf6;--mute:#9aa5bf;--line:#2e374d;--accent:#8fb0ff;--onaccent:#0d1430;--good:#67d39b;--bad:#ff8d86;--warn:#f0c05a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141f;--card:#1a2030;--ink:#e8ecf6;--mute:#9aa5bf;--line:#2e374d;--accent:#8fb0ff;--onaccent:#0d1430;--good:#67d39b;--bad:#ff8d86;--warn:#f0c05a;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 "Alegreya Sans",system-ui,sans-serif}
+main,header{max-width:640px;margin:0 auto;padding:0 16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;padding-top:18px}
+h1,h2,h3,.cz{font-family:Alegreya,Georgia,serif;line-height:1.2;text-wrap:balance}
+h1{font-size:1.5rem;margin:0}h2{font-size:1.3rem;margin:28px 0 10px}h3{font-size:1.1rem;margin:0}
+nav{display:flex;gap:2px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--onaccent);font-weight:700}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:6px 9px}
+nav button[aria-current]{border-bottom-color:var(--accent);font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+.mute{color:var(--mute)}.small{font-size:.9rem}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 18px;text-align:center}
+.stats b{display:block;font:800 1.9rem Alegreya,serif;font-variant-numeric:tabular-nums}
+.big{width:100%;font-size:1.2rem;padding:14px}
+.unit{padding:14px 0;border-top:1px solid var(--line)}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 8px}
+.bar i{display:block;height:100%;background:var(--good)}
+.unit button,.tiny{font-size:.9rem;padding:5px 10px}
+.cz{font-size:2rem;font-weight:800;margin:8px 0}
+.q{font-size:1.5rem;margin:8px 0 16px}
+.tag{font-size:.9rem;color:var(--mute)}
+.choices{display:grid;gap:8px}.choices .right{border:2px solid var(--good)}.choices .wrong{border:2px solid var(--bad)}.choices button{text-align:left;padding:13px 14px}
+input[type=text],textarea,select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:11px;width:100%}
+select{width:auto}
+.keys button{padding:6px 0;width:36px}
+.tiles{min-height:52px;padding:6px 0;border-bottom:2px solid var(--line);margin-bottom:12px}
+.verdict{font-weight:700;font-size:1.2rem}.ok{color:var(--good)}.no{color:var(--bad)}.near{color:var(--warn)}
+.note{border-left:3px solid var(--accent);padding-left:12px;margin:12px 0}
+table{width:100%;border-collapse:collapse}td{padding:8px 4px;border-top:1px solid var(--line);vertical-align:top}
+summary{cursor:pointer;font-weight:700;padding:10px 0}
+footer{height:48px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Czech every day</h1>
+  <nav id="nav">
+    <button data-view="home">Study</button>
+    <button data-view="words">Words</button>
+    <button data-view="help">Help</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+</header>
+<main id="app"></main>
+<footer></footer>
+
+<script>
+"use strict";
+/* ---------- Lessons ----------
+   One card per line: Czech | English | note | other accepted answers (separate with ;)
+   [male/female] marks a word that depends on who is speaking.
+   Progress is stored under the Czech text, so editing a card's Czech resets that card. */
+const UNITS = [
+["hello","Hello and goodbye","Czech has two ways to say “you”: ty for friends, family and children, vy for strangers and anyone older. When unsure, use vy.",`
+Ahoj|Hi / bye (to a friend)|Works for both arriving and leaving.
+Dobrý den|Hello (polite, daytime)|The safe greeting in shops, offices and lifts.
+Čau|Hey / see you (very casual)
+Dobré ráno|Good morning
+Dobrý večer|Good evening
+Dobrou noc|Good night
+Na shledanou|Goodbye (polite)|Often shortened to “Nashle” in speech.|Nashledanou
+Měj se|Take care (to a friend)||Měj se hezky
+Mějte se hezky|Have a nice one (polite)
+Zatím|See you / bye for now
+Jak se máš?|How are you? (to a friend)
+Jak se máte?|How are you? (polite)
+Dobře, díky|Fine, thanks
+Jde to|Not too bad|Literally “it goes”. A very Czech answer.
+A ty?|And you? (to a friend)
+A vy?|And you? (polite)
+Jak se jmenuješ?|What's your name? (to a friend)
+Jmenuju se Alex|My name is Alex|Textbooks also use “jmenuji se”, which sounds more formal.|Jmenuji se Alex
+Těší mě|Nice to meet you
+Odkud jsi?|Where are you from? (to a friend)
+Jsem z Anglie|I'm from England|After “z” the ending changes: Anglie, Ameriky, Prahy.
+`],
+["polite","Survival and politeness","“Prosím” does a lot of work: please, you're welcome, here you go, and “pardon?”.",`
+Ano|Yes|In everyday speech you'll mostly hear “jo”.|Jo
+Ne|No
+Prosím|Please / here you go
+Děkuju|Thank you||Děkuji;Díky
+Díky moc|Thanks a lot||Moc díky
+Není zač|You're welcome|Literally “there's nothing to (thank) for”.
+Promiňte|Excuse me / sorry (polite)
+Promiň|Sorry (to a friend)
+To nevadí|That's okay / never mind
+V pohodě|No problem / all good (casual)
+Nerozumím|I don't understand|Czech makes verbs negative by adding ne- to the front.
+Nevím|I don't know
+Můžete to zopakovat?|Can you repeat that? (polite)
+Pomaleji, prosím|Slower, please
+Mluvíte anglicky?|Do you speak English? (polite)
+Mluvím jen trochu česky|I only speak a little Czech
+Učím se česky|I'm learning Czech
+Jak se to řekne česky?|How do you say that in Czech?
+Co to znamená?|What does that mean?
+Můžete mi pomoct?|Can you help me? (polite)|“Pomoci” is the bookish form.|Můžete mi pomoci?
+`],
+["verbs","Verbs you need daily","The verb ending shows who is acting, so “I” (já) is usually left out: mám = I have, máš = you have.",`
+Jsem tady|I'm here
+Jsi doma?|Are you at home? (to a friend)
+To je pravda|That's true
+Mám čas|I have time
+Nemám čas|I don't have time
+Chci spát|I want to sleep
+Nechci|I don't want to
+Můžu?|May I?|“Mohu?” is more formal.|Mohu?
+Musím jít|I have to go
+Už vím|Now I know / I've got it|“Už” means already, or “now” after waiting.
+Rozumím|I understand
+Jdu domů|I'm going home|“Jít” is going on foot.
+Jedu do práce|I'm going to work (by transport)|“Jet” is going by vehicle.
+Co děláš?|What are you doing? (to a friend)
+Bydlím v Praze|I live in Prague|After “v” the word changes: Praha → v Praze.
+Pracuju z domova|I work from home||Pracuji z domova
+Potřebuju pomoc|I need help||Potřebuji pomoc
+Máme hotovo|We're done|Literally “we have it done”.
+Víš to?|Do you know that? (to a friend)
+Dej mi vědět|Let me know (to a friend)
+`],
+["questions","Asking questions","A statement becomes a yes/no question just by raising your voice: “Máš čas?”",`
+Kdo?|Who?
+Co?|What?
+Kde?|Where? (location)|Use “kde” for where something is, “kam” for where it's going.
+Kam?|Where to?
+Kdy?|When?
+Proč?|Why?
+Jak?|How?
+Kolik?|How much? / how many?
+Který?|Which one?
+Co to je?|What is that?
+Kde je záchod?|Where's the toilet?|Signs often say WC, said “vé cé”.
+Kam jdeš?|Where are you going? (to a friend)
+Kdo to je?|Who is that?
+Kdy to začíná?|When does it start?
+Proč ne?|Why not?
+Protože nemám čas|Because I don't have time
+Jak to jde?|How's it going?
+Co se stalo?|What happened?
+`],
+["numbers","Numbers and time of day","1 takes “hodina”, 2 to 4 take “hodiny”, 5 and up take “hodin”. The same three-way pattern applies to most counted things.",`
+nula|zero
+jedna|one
+dva|two
+tři|three
+čtyři|four
+pět|five
+šest|six
+sedm|seven
+osm|eight
+devět|nine
+deset|ten
+jedenáct|eleven
+dvanáct|twelve
+patnáct|fifteen
+dvacet|twenty
+třicet|thirty
+padesát|fifty
+sto|a hundred
+tisíc|a thousand
+Kolik je hodin?|What time is it?
+Je jedna hodina|It's one o'clock
+Jsou dvě hodiny|It's two o'clock
+Je pět hodin|It's five o'clock
+V kolik?|At what time?
+`],
+["days","Days and when","Days of the week aren't capitalised. “On Monday” is “v pondělí”.",`
+dnes|today|“Dneska” is very common in speech.|dneska
+včera|yesterday
+zítra|tomorrow
+teď|now
+potom|then / afterwards||pak
+ráno|morning
+večer|evening
+pondělí|Monday
+úterý|Tuesday
+středa|Wednesday|From the word for “middle”.
+čtvrtek|Thursday
+pátek|Friday
+sobota|Saturday
+neděle|Sunday
+o víkendu|at the weekend
+příští týden|next week
+minulý týden|last week
+každý den|every day
+`],
+["cafe","Café and pub","“Dám si…” (literally “I'll give myself”) is how Czechs order. The thing ordered takes an ending: káva → kávu.",`
+Dám si kávu|I'll have a coffee
+Jedno pivo, prosím|One beer, please
+Dáte si něco?|Would you like something? (polite)
+Ještě jedno?|Another one?
+Vezmu si guláš|I'll take the goulash
+Neperlivou vodu, prosím|Still water, please
+jídelní lístek|the menu
+Je tady volno?|Is this seat free?
+Dobrou chuť|Enjoy your meal|Say it back, or say “Nápodobně” (likewise).
+Na zdraví|Cheers / bless you|Look people in the eye when you clink glasses.
+Bylo to výborné|It was delicious
+To je všechno|That's everything
+Zaplatím, prosím|The bill, please|Literally “I'll pay, please”.
+Dohromady, nebo zvlášť?|Together or separately?
+Kartou, nebo hotově?|Card or cash?
+Kartou, prosím|By card, please
+`],
+["shop","Shopping and food","At the till you'll hear questions fast. Learn to recognise them by ear.",`
+Kolik to stojí?|How much does it cost?
+To je drahé|That's expensive
+Jenom se dívám|I'm just looking||Jen se dívám
+Vezmu si to|I'll take it
+Chcete tašku?|Do you want a bag? (polite)
+Máte kartičku?|Do you have a loyalty card? (polite)
+Účtenku nechci|I don't want the receipt
+chleba|bread|“Chléb” is the written form.|chléb
+rohlík|a bread roll (long, curved)
+máslo|butter
+mléko|milk
+vejce|egg / eggs|In speech: “vajíčka”.
+sýr|cheese
+maso|meat
+zelenina|vegetables
+ovoce|fruit
+brambory|potatoes
+otevřeno|open (on a shop sign)
+zavřeno|closed (on a shop sign)
+`],
+["travel","Getting around","Metro and tram announcements are great free listening practice.",`
+Kde je zastávka?|Where's the stop?
+nádraží|railway station
+letiště|airport
+jízdenka|a ticket (for transport)|In speech often “lístek”.|lístek
+Jednu jízdenku do Brna, prosím|One ticket to Brno, please
+doleva|to the left
+doprava|to the right
+rovně|straight ahead
+Je to blízko|It's close
+Je to daleko?|Is it far?
+Jede tohle do centra?|Does this go to the centre?
+Kde mám přestoupit?|Where do I change?
+Příští zastávka|Next stop
+Ukončete výstup a nástup, dveře se zavírají|Finish getting off and on, the doors are closing|The announcement on the Prague metro.
+Má to zpoždění|It's delayed
+`],
+["people","People and family","Possessives follow gender: můj bratr, moje sestra.",`
+máma|mum||mamka
+táta|dad||taťka
+rodiče|parents
+bratr|brother|In speech often “brácha”.|brácha
+sestra|sister|In speech often “ségra”.|ségra
+babička|grandmother
+děda|grandfather||dědeček
+syn|son
+dcera|daughter
+děti|children
+kamarád|a friend (male)
+kamarádka|a friend (female)
+přítel|boyfriend
+přítelkyně|girlfriend
+manžel|husband
+manželka|wife
+To je moje máma|This is my mum
+Mám dva bratry|I have two brothers
+Kolik ti je?|How old are you? (to a friend)
+Je mi třicet|I'm thirty|Literally “it is to me thirty”.
+`],
+["home","At home","Note “doma” (at home) and “domů” (homewards).",`
+byt|a flat / apartment
+dům|a house
+pokoj|a room
+kuchyň|kitchen||kuchyně
+koupelna|bathroom
+postel|bed
+stůl|table
+židle|chair
+okno|window
+dveře|door|Always plural in Czech.
+klíče|keys
+Kde mám klíče?|Where are my keys?
+Jsem doma|I'm at home
+Pojď dál|Come in (to a friend)
+Udělej si pohodlí|Make yourself comfortable (to a friend)
+Musím uklidit|I have to tidy up
+`],
+["feel","Feelings and likes","Czech often says “it is to me” (je mi) or “I have” (mám) where English says “I am”.",`
+Mám hlad|I'm hungry
+Mám žízeň|I'm thirsty
+Jsem unaven[ý/á]|I'm tired
+Je mi zima|I'm cold
+Je mi horko|I'm hot (I feel warm)
+Je mi špatně|I feel sick
+Bolí mě hlava|I have a headache
+Mám radost|I'm happy (about something)
+Nudím se|I'm bored
+Líbí se mi to|I like it (the look or sound of it)
+Chutná mi to|I like it (the taste)
+Mám [rád/ráda] kávu|I like coffee
+Miluju tě|I love you||Miluji tě
+To je super|That's great
+To je škoda|That's a shame
+Mám toho dost|I've had enough
+`],
+["chat","Sounding natural","These small words are what make speech sound Czech rather than translated.",`
+No jo|Oh well / oh right
+Jasně|Sure / of course
+Tak jo|Okay then
+Fakt?|Really? (casual)
+Vážně?|Seriously?
+Počkej|Wait (to a friend)
+Jdeme!|Let's go!
+Hele|Hey, look (to get attention)
+prostě|simply / just
+vlastně|actually
+asi|probably
+možná|maybe
+určitě|definitely
+úplně|completely / totally
+Klidně|Sure, go ahead|Literally “calmly”.
+To je jedno|It doesn't matter / either is fine
+To si děláš srandu|You're kidding
+Nemůžu si vzpomenout|I can't remember
+`],
+["describe","Describing things","Adjectives change with gender: dobrý den (m), dobrá káva (f), dobré pivo (n). Cards show the masculine form.",`
+dobrý|good
+špatný|bad
+velký|big
+malý|small
+nový|new
+starý|old
+hezký|nice / pretty
+drahý|expensive
+levný|cheap
+teplý|warm
+studený|cold
+těžký|difficult / heavy
+lehký|easy / light
+rychle|quickly
+pomalu|slowly
+hodně|a lot||moc
+trochu|a little
+příliš|too (much)|In speech people usually say “moc”.
+`],
+["past","Talking about the past","Past tense = the -l form plus “jsem / jsi”. A woman adds -a. Choose your form in Settings.",`
+[Byl/Byla] jsem doma|I was at home
+Co jsi [dělal/dělala]?|What did you do? (to a friend, matching your own form)
+[Šel/Šla] jsem spát|I went to bed
+[Měl/Měla] jsem hodně práce|I had a lot of work
+[Viděl/Viděla] jsem ten film|I've seen that film
+[Zapomněl/Zapomněla] jsem|I forgot
+[Nevěděl/Nevěděla] jsem to|I didn't know that
+[Chtěl/Chtěla] jsem se zeptat|I wanted to ask
+[Spal/Spala] jsem dobře|I slept well
+[Přijel/Přijela] jsem včera|I arrived yesterday (by transport)
+Bylo to fajn|It was nice
+Už jsem [jedl/jedla]|I've already eaten
+`],
+["plans","Making plans","For a finished future action, Czech uses a different verb in the present form: volám = I'm calling, zavolám = I'll call.",`
+Budu doma|I'll be at home
+Zavolám ti|I'll call you
+Napíšu ti|I'll text you||Napíši ti
+Uvidíme|We'll see
+Přijdu později|I'll come later
+Máš čas?|Are you free? (to a friend)
+Půjdeme na pivo?|Shall we go for a beer?||Zajdeme na pivo?
+Co budeš dělat o víkendu?|What will you do at the weekend? (to a friend)
+Sejdeme se v pět?|Shall we meet at five?
+To se mi hodí|That works for me
+Nemůžu, promiň|I can't, sorry
+Těším se|I'm looking forward to it
+`]
+];
+
+/* ---------- Storage ---------- */
+const KEY = "czech-every-day-v1";
+const INTERVALS = [0,1,3,7,16,35,90];
+const blank = () => ({cards:{}, custom:[], days:{}, extra:{}, settings:{gender:"m", perDay:10, sound:true}, focus:null});
+let storageOK = true;
+function load(){
+  try { const s = JSON.parse(localStorage.getItem(KEY)); return s ? Object.assign(blank(), s) : blank(); }
+  catch(e){ storageOK = false; return blank(); }
+}
+let S = load();
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); storageOK = true; } catch(e){ storageOK = false; } }
+const today = () => { const d = new Date(); return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5); };
+
+/* ---------- Cards ---------- */
+function allUnits(){
+  const list = UNITS.map(([key,title,tip,text]) => ({key,title,tip,cards:
+    text.trim().split("\n").map(line => { const [cz,en,note,alt] = line.split("|"); return {id:cz,cz,en,note:note||"",alt:alt||"",unit:key}; })}));
+  if (S.custom.length) list.push({key:"mine", title:"My own cards", tip:"Words you picked up yourself.", cards:S.custom.map(c => ({...c, note:c.note||"", alt:"", unit:"mine"}))});
+  return list;
+}
+const cardMap = () => Object.fromEntries(allUnits().flatMap(u => u.cards).map(c => [c.id,c]));
+const form = (text, g = S.settings.gender) => text.replace(/\[([^\/\]]*)\/([^\]]*)\]/g, (_,m,f) => g === "f" ? f : m);
+const czech = c => form(c.cz);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const shuffle = a => { for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+
+/* ---------- Speech ---------- */
+let voice = null;
+function findVoice(){ if (window.speechSynthesis) voice = speechSynthesis.getVoices().find(v => /^cs/i.test(v.lang)) || null; }
+findVoice();
+if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { findVoice(); if (!session) render(); };
+function speak(text, rate = .95){
+  if (!voice) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.voice = voice; u.lang = voice.lang; u.rate = rate; speechSynthesis.speak(u);
+}
+const audioButtons = text => voice ? `<div class="row"><button class="tiny" data-say="${esc(text)}">▶ Listen</button><button class="tiny" data-say="${esc(text)}" data-slow="1">▶ Slowly</button></div>` : "";
+
+/* ---------- Scheduling ---------- */
+function newCards(limit){
+  const units = allUnits();
+  if (S.focus) units.sort((a,b) => (b.key===S.focus) - (a.key===S.focus));
+  return units.flatMap(u => u.cards).filter(c => !S.cards[c.id]).slice(0, Math.max(0,limit));
+}
+const introducedToday = () => Object.values(S.cards).filter(s => s.i === today()).length;
+const allowance = () => S.settings.perDay + (S.extra[today()]||0) - introducedToday();
+const dueCards = () => Object.values(cardMap()).filter(c => S.cards[c.id] && S.cards[c.id].due <= today());
+
+/* ---------- Session ---------- */
+let session = null, view = "home";
+const app = document.getElementById("app");
+
+function startSession(){
+  const produce = c => czech(c).split(" ").length >= 3 ? "build" : "type";
+  const due = shuffle(dueCards()).slice(0,30).map(c => {
+    const box = S.cards[c.id].b;
+    const steps = box === 0 ? ["meaning", produce(c)] : box === 1 ? [voice && S.settings.sound ? "listen" : "meaning", "type"] : ["type"];
+    return {card:c, steps};
+  });
+  const fresh = newCards(allowance()).map(c => ({card:c, steps:["intro","meaning",produce(c)]}));
+  const queue = [];
+  while (due.length || fresh.length){ queue.push(...due.splice(0,2)); if (fresh.length) queue.push(fresh.shift()); }
+  if (!queue.length) return;
+  session = {queue, total:queue.length, done:0, answers:0, right:0, missed:new Set()};
+  render();
+}
+
+function advance(result){
+  const item = session.queue.shift(), c = item.card, step = item.steps[0];
+  const st = S.cards[c.id] || (S.cards[c.id] = {b:0, due:today(), i:today()});
+  S.days[today()] = (S.days[today()]||0) + 1;
+  if (step === "intro"){ item.steps.shift(); }
+  else {
+    session.answers++;
+    if (result === "ok"){ session.right++; item.steps.shift(); }
+    else {
+      if (result === "no" && !item.missed){ item.missed = true; st.b = Math.floor(st.b/2); st.due = today(); session.missed.add(c.id); }
+      if (result === "near") item.slipped = true;
+      if (item.steps.length < 2) item.steps.push(step);   // a miss means two correct answers to clear it
+    }
+  }
+  if (item.steps.length) session.queue.splice(Math.min(3, session.queue.length), 0, item);
+  else {
+    if (item.missed){ st.b = Math.max(1, st.b); st.due = today() + 1; }
+    else if (item.slipped){ st.b = Math.max(1, st.b); st.due = today() + INTERVALS[st.b]; }
+    else { st.b = Math.min(6, st.b + 1); st.due = today() + INTERVALS[st.b]; }
+    session.done++;
+  }
+  save(); render();
+}
+
+const norm = s => s.normalize("NFC").toLowerCase().replace(/[.,!?;:…"„“”'’()\-–]/g," ").replace(/\s+/g," ").trim();
+const plain = s => norm(s).normalize("NFD").replace(/\p{M}/gu,"");
+function judge(c, typed){
+  const good = [czech(c), ...c.alt.split(";").filter(Boolean).map(a => form(a))];
+  if (good.some(g => norm(g) === norm(typed))) return ["ok",""];
+  if (good.some(g => plain(g) === plain(typed))) return ["near","Right letters, but check the accents. They change meaning in Czech."];
+  const other = form(c.cz, S.settings.gender === "m" ? "f" : "m");
+  if (norm(other) === norm(typed)) return ["near", `That's the ${S.settings.gender === "m" ? "female" : "male"} speaker's form. You can switch this in Settings.`];
+  return ["no",""];
+}
+
+function showAnswer(result, message, typed){
+  const c = session.queue[0].card;
+  const word = {ok:"Správně! (Correct)", near:"Almost", no:"Not yet. This one will come back."}[result];
+  app.querySelector("#answer").innerHTML = `
+    <p class="verdict ${result}" role="status">${word}</p>
+    ${message ? `<p>${esc(message)}</p>` : ""}
+    ${typed && result !== "ok" ? `<p class="mute">You wrote: ${esc(typed)}</p>` : ""}
+    <div class="cz" lang="cs">${esc(czech(c))}</div><p>${esc(c.en)}</p>
+    ${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}
+    ${audioButtons(czech(c))}
+    <div class="row" style="margin-top:14px"><button class="primary" id="next">Continue</button>
+    ${result !== "ok" && typed ? `<button id="override">I was right</button>` : ""}</div>`;
+  app.querySelectorAll("#task button, #task input").forEach(e => e.disabled = true);
+  const next = app.querySelector("#next");
+  next.onclick = () => advance(result); next.focus();
+  const over = app.querySelector("#override");
+  if (over) over.onclick = () => advance("ok");
+  if (S.settings.sound) speak(czech(c));
+}
+
+function renderSession(){
+  if (!session.queue.length) return renderSummary();
+  const {card:c, steps} = session.queue[0], step = steps[0], cz = czech(c);
+  const tip = allUnits().find(u => u.key === c.unit);
+  let body = "";
+  if (step === "intro") body = `<p class="tag">New card · ${esc(tip.title)}</p>
+    <div class="cz" lang="cs">${esc(cz)}</div><p class="q">${esc(c.en)}</p>
+    ${c.note ? `<p class="note">${esc(c.note)}</p>` : ""}<p class="small mute">${esc(tip.tip)}</p>
+    ${audioButtons(cz)}<p>Say it out loud twice, then continue.</p><button class="primary" id="go">Quiz me on it</button>`;
+  if (step === "meaning" || step === "listen"){
+    const pool = [...shuffle(tip.cards.filter(x => x.id !== c.id)), ...shuffle(Object.values(cardMap()).filter(x => x.id !== c.id))];
+    const options = [c.en];
+    for (const x of pool){ if (options.length === 4) break; if (!options.includes(x.en)) options.push(x.en); }
+    shuffle(options);
+    body = (step === "listen" ? `<p class="tag">What did you hear?</p>${audioButtons(cz)}<p></p>` : `<p class="tag">What does this mean?</p><div class="cz" lang="cs">${esc(cz)}</div>`)
+      + `<div class="choices">${options.map(o => `<button data-pick="${esc(o)}">${esc(o)}</button>`).join("")}</div>`;
+  }
+  if (step === "build"){
+    const words = cz.split(" ");
+    const extras = shuffle(tip.cards.filter(x => x.id !== c.id).flatMap(x => czech(x).split(" ")).filter(w => !words.includes(w))).slice(0,2);
+    body = `<p class="tag">Build it in Czech</p><p class="q">${esc(c.en)}</p>
+      <div class="row tiles" id="built" lang="cs"></div>
+      <div class="row" id="bank" lang="cs">${shuffle([...words, ...extras]).map(w => `<button data-word="${esc(w)}">${esc(w)}</button>`).join("")}</div>
+      <p><button class="primary" id="check">Check</button></p>`;
+  }
+  if (step === "type") body = `<p class="tag">Write it in Czech</p><p class="q">${esc(c.en)}</p>
+    <form id="typeform"><input type="text" id="typed" lang="cs" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Your answer in Czech">
+    <div class="row keys" style="margin:10px 0">${[..."áčďéěíňóřšťúůýž"].map(ch => `<button type="button" data-key="${ch}">${ch}</button>`).join("")}</div>
+    <div class="row"><button class="primary">Check</button><button type="button" id="giveup">I don't know</button></div></form>`;
+
+  app.innerHTML = `<div class="row between" style="margin-top:16px"><span class="mute">${session.done} of ${session.total} cards cleared</span><button class="tiny" id="quit">Stop for now</button></div>
+    <div class="bar"><i style="width:${100*session.done/session.total}%"></i></div>
+    <div class="panel"><div id="task">${body}</div><div id="answer"></div></div>`;
+
+  app.querySelector("#quit").onclick = () => { session = null; render(); };
+  const go = app.querySelector("#go");
+  if (go){ go.onclick = () => advance("ok"); go.focus(); if (S.settings.sound) speak(cz); }
+  app.querySelectorAll("[data-pick]").forEach(b => b.onclick = () => {
+    app.querySelectorAll("[data-pick]").forEach(o => { if (o.dataset.pick === c.en){ o.className = "right"; o.append(" ✓"); } });
+    if (b.dataset.pick !== c.en){ b.className = "wrong"; b.append(" ✗"); }
+    showAnswer(b.dataset.pick === c.en ? "ok" : "no", "");
+  });
+  if (step === "listen") speak(cz);
+  if (step === "build"){
+    const built = app.querySelector("#built"), bank = app.querySelector("#bank");
+    app.querySelectorAll("[data-word]").forEach(b => b.onclick = () => (b.parentNode === bank ? built : bank).appendChild(b));
+    app.querySelector("#check").onclick = () => {
+      const typed = [...built.children].map(b => b.dataset.word).join(" ");
+      if (typed) showAnswer(...judge(c, typed), typed);
+    };
+  }
+  if (step === "type"){
+    const input = app.querySelector("#typed");
+    app.querySelector("#typeform").onsubmit = e => { e.preventDefault(); if (input.value.trim() && !input.disabled) showAnswer(...judge(c, input.value), input.value); };
+    app.querySelector("#giveup").onclick = () => showAnswer("no", "");
+    app.querySelectorAll("[data-key]").forEach(b => b.onclick = () => input.setRangeText(b.dataset.key, input.selectionStart, input.selectionEnd, "end") || input.focus());
+    input.focus();
+  }
+}
+
+function renderSummary(){
+  const map = cardMap(), pct = session.answers ? Math.round(100*session.right/session.answers) : 100;
+  app.innerHTML = `<div class="panel"><h2 style="margin-top:0">Hotovo! (Done)</h2>
+    <p>You cleared ${session.done} cards with ${pct}% of answers right.</p>
+    ${session.missed.size ? `<p>These gave you trouble. They return tomorrow:</p><table>${[...session.missed].map(id => `<tr><td lang="cs"><b>${esc(czech(map[id]))}</b></td><td>${esc(map[id].en)}</td></tr>`).join("")}</table>` : ""}
+    <p><button class="primary" id="back">Back to today</button></p></div>`;
+  app.querySelector("#back").onclick = () => { session = null; render(); };
+}
+
+/* ---------- Pages ---------- */
+function streak(){ let d = today(), n = 0; if (!S.days[d]) d--; while (S.days[d]){ n++; d--; } return n; }
+
+function renderHome(){
+  const due = dueCards().length, fresh = newCards(allowance()).length, units = allUnits();
+  const all = units.flatMap(u => u.cards);
+  const known = all.filter(c => S.cards[c.id] && S.cards[c.id].b >= 3).length;
+  const learning = all.filter(c => S.cards[c.id]).length - known;
+  const count = Math.min(due,30) + fresh;
+  app.innerHTML = `<div class="panel">
+    <div class="stats"><div><b>${streak()}</b>day streak</div><div><b>${learning}</b>learning</div><div><b>${known}</b>well known</div></div>
+    ${count ? `<button class="primary big" id="study">Study ${count} card${count>1?"s":""}</button><p class="small mute">${due} to review, ${fresh} new. About ${Math.max(1,Math.round((Math.min(due,30)*.25 + fresh*.9)))} minutes.</p>`
+            : `<p><b>You're done for today.</b> Come back tomorrow so the words have time to settle.</p>`}
+    ${newCards(1).length ? `<button id="more">Add 5 more new cards today</button>` : ""}
+    ${storageOK ? "" : `<p class="no">This browser isn't saving progress. Try a normal (not private) window.</p>`}
+    </div>
+    <h2>Lessons</h2>
+    ${units.map(u => {
+      const seen = u.cards.filter(c => S.cards[c.id]).length;
+      const good = u.cards.filter(c => S.cards[c.id] && S.cards[c.id].b >= 3).length;
+      return `<div class="unit"><div class="row between"><h3>${esc(u.title)}</h3><span class="small mute">${seen} of ${u.cards.length} started, ${good} well known</span></div>
+      <div class="bar"><i style="width:${100*good/u.cards.length}%"></i></div>
+      ${seen < u.cards.length ? `<div class="row"><button data-focus="${u.key}" aria-pressed="${S.focus===u.key}">${S.focus===u.key ? "✓ Learning this next" : "Learn this next"}</button><button data-know="${u.key}">I already know these</button></div>` : ""}</div>`;
+    }).join("")}`;
+  const study = app.querySelector("#study"); if (study) study.onclick = startSession;
+  const more = app.querySelector("#more"); if (more) more.onclick = () => { S.extra[today()] = (S.extra[today()]||0) + 5 - Math.min(0, allowance()); save(); render(); };
+  app.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => { S.focus = b.dataset.focus; save(); render(); });
+  app.querySelectorAll("[data-know]").forEach(b => b.onclick = () => {
+    if (b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = "Tap again to skip the lesson (you'll be tested later)"; return; }
+    units.find(u => u.key === b.dataset.know).cards.filter(c => !S.cards[c.id])
+      .forEach((c,n) => S.cards[c.id] = {b:2, due: today() + 1 + (n % 7)});
+    save(); render();
+  });
+}
+
+function renderWords(){
+  app.innerHTML = `<div class="panel"><h3>Add your own card</h3><p class="small mute">Heard a word today? Put it in while you remember it.</p>
+    <form id="add"><p><input type="text" id="newcz" placeholder="Czech" lang="cs" aria-label="Czech" required></p>
+    <p><input type="text" id="newen" placeholder="English" aria-label="English" required></p>
+    <p><input type="text" id="newnote" placeholder="Note (optional)" aria-label="Note"></p>
+    <button class="primary">Add card</button> <span id="addmsg" class="small" role="status"></span></form></div>
+    <h2>All words</h2>
+    ${allUnits().map(u => `<details ${u.key==="mine"?"open":""}><summary>${esc(u.title)} (${u.cards.length})</summary><p class="small mute">${esc(u.tip)}</p><table>
+      ${u.cards.map(c => `<tr><td lang="cs"><b>${esc(czech(c))}</b></td><td>${esc(c.en)}${c.note ? `<div class="small mute">${esc(c.note)}</div>` : ""}</td><td>${voice ? `<button class="tiny" data-say="${esc(czech(c))}" aria-label="Listen">▶</button>` : ""}${u.key==="mine" ? `<button class="tiny" data-del="${esc(c.id)}">Delete</button>` : ""}</td></tr>`).join("")}</table></details>`).join("")}`;
+  app.querySelector("#add").onsubmit = e => {
+    e.preventDefault();
+    const get = id => app.querySelector(id).value.trim().replace(/\|/g,"/");
+    const cz = get("#newcz"), en = get("#newen"), note = get("#newnote");
+    if (!cz || !en) return;
+    if (cardMap()[cz]){ app.querySelector("#addmsg").textContent = "You already have that card."; return; }
+    S.custom.push({id:cz, cz, en, note});
+    S.cards[cz] = {b:0, due:today()};
+    save(); render();
+    app.querySelector("#addmsg").textContent = "Added. It's in today's study.";
+  };
+  app.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { S.custom = S.custom.filter(c => c.id !== b.dataset.del); delete S.cards[b.dataset.del]; save(); render(); });
+}
+
+function renderHelp(){
+  const sounds = [["á é í ó ú ů ý","Long vowels. Hold them longer; it can change the word."],["c","“ts” as in cats"],["č","“ch” as in church"],["ch","like the Scottish “loch”"],["j","“y” as in yes"],["š","“sh”"],["ž","“s” as in measure"],["ř","a rolled r and ž at the same time. Everyone struggles; keep going."],["ď ť ň","soft d, t, n, with the tongue against the roof of the mouth"],["ě","after d, t, n it softens them; after b, p, v it adds a “y” sound"]];
+  app.innerHTML = `<div class="panel"><h2 style="margin-top:0">How to make real progress</h2>
+    <p>Study once a day. Ten or fifteen minutes daily beats two hours on Sunday.</p>
+    <p>Say every answer out loud. Typing trains spelling, speaking trains speaking.</p>
+    <p>When you have about 100 cards, start listening to real Czech every day, even if you only catch a few words. Czech Radio (Český rozhlas) and the children's bedtime cartoon Večerníček are good places to start.</p>
+    <p>Once a week, use it with a person: order a coffee, message a Czech speaker, or find a tutor. Flashcards alone won't make you conversational.</p>
+    <p>Add words you meet in real life on the Words page.</p></div>
+    <h2>Pronunciation</h2><p>Stress always goes on the first syllable.</p>
+    <table>${sounds.map(([a,b]) => `<tr><td lang="cs"><b>${a}</b></td><td>${b}</td></tr>`).join("")}</table>
+    <h2>How the cards work</h2>
+    <p>A new card is shown, then quizzed, then you produce it in Czech. If you miss, it comes back a few cards later and needs two correct answers. Cleared cards return after 1, 3, 7, 16, 35 and 90 days.</p>`;
+}
+
+function renderSettings(){
+  app.innerHTML = `<div class="panel">
+    <p><label>I speak as <select id="gender"><option value="m">a man (byl jsem)</option><option value="f">a woman (byla jsem)</option></select></label></p>
+    <p><label>New cards per day <select id="perday">${[5,10,15,20].map(n => `<option>${n}</option>`).join("")}</select></label></p>
+    <p><label><input type="checkbox" id="sound"> Play Czech audio automatically</label></p>
+    ${voice ? `<p><button data-say="Dobrý den, jak se máte?">Test the voice</button></p>` : `<p class="near">No Czech voice found on this device, so audio is hidden. Add Czech in your device's text-to-speech or spoken content settings, then reload.</p>`}
+    </div>
+    <h2>Back up or move your progress</h2>
+    <p class="small mute">Progress lives in this browser only. To move it, copy the text, then paste it on the other device and restore.</p>
+    <textarea id="backup" rows="5" aria-label="Backup text"></textarea>
+    <p class="row"><button id="export">Copy my progress</button><button id="import">Restore from the box</button></p>
+    <p id="msg" role="status"></p>
+    <p><button id="reset">Erase all progress</button></p>`;
+  const $ = id => app.querySelector(id), msg = t => $("#msg").textContent = t;
+  $("#gender").value = S.settings.gender; $("#perday").value = S.settings.perDay; $("#sound").checked = S.settings.sound;
+  $("#gender").onchange = e => { S.settings.gender = e.target.value; save(); };
+  $("#perday").onchange = e => { S.settings.perDay = +e.target.value; save(); };
+  $("#sound").onchange = e => { S.settings.sound = e.target.checked; save(); };
+  $("#export").onclick = () => {
+    const box = $("#backup"); box.value = JSON.stringify(S); box.select();
+    const manual = () => msg("Select the text in the box and copy it.");
+    navigator.clipboard ? navigator.clipboard.writeText(box.value).then(() => msg("Copied. Keep it somewhere safe."), manual) : manual();
+  };
+  $("#import").onclick = () => {
+    try {
+      const d = JSON.parse($("#backup").value);
+      if (!d || typeof d.cards !== "object" || !Array.isArray(d.custom)) throw 0;
+      S = Object.assign(blank(), d); save(); msg("Progress restored.");
+    } catch(e){ msg("That text isn't a backup from this site."); }
+  };
+  $("#reset").onclick = e => {
+    if (e.target.dataset.sure !== "1"){ e.target.dataset.sure = "1"; e.target.textContent = "Tap again to erase everything"; return; }
+    S = blank(); save(); render();
+  };
+}
+
+function render(){
+  document.querySelectorAll("#nav button").forEach(b => b.toggleAttribute("aria-current", !session && b.dataset.view === view));
+  if (session) return renderSession();
+  ({home:renderHome, words:renderWords, help:renderHelp, settings:renderSettings})[view]();
+}
+document.querySelectorAll("#nav button").forEach(b => b.onclick = () => { session = null; view = b.dataset.view; render(); });
+app.addEventListener("click", e => { const b = e.target.closest("[data-say]"); if (b) speak(b.dataset.say, b.dataset.slow ? .6 : .95); });
+render();
+</script>
+</body>
+</html>
